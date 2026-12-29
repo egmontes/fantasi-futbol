@@ -2139,6 +2139,39 @@ async function init() {
     return stats;
   }
 
+  // Weekly 1st-6th and last-place finishes per manager name, after hits.
+  // Ties get the full count (2 tied for 1st = 1 each)
+  function computeWeeklyFinishes(maxGW) {
+    const out = {};
+    for (let gw = 1; gw <= maxGW; gw++) {
+      const ranked = getWeeklyRankings(gw);
+      if (ranked.length < 2) continue;
+      const lowest = ranked[ranked.length - 1].gwPoints;
+      ranked.forEach(m => {
+        const o = out[m.name] || (out[m.name] = { w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, w6: 0, last: 0 });
+        const pos = ranked.findIndex(x => x.gwPoints === m.gwPoints) + 1;
+        if (pos <= 6) o['w' + pos]++;
+        if (m.gwPoints === lowest) o.last++;
+      });
+    }
+    return out;
+  }
+
+  // Season files store ties as fractions (0.5 each) — recount them in full from the file's weekly results
+  function useFullFinishCounts(data) {
+    if (!data?.weeks || !data.managers) return data;
+    const count = (name, groups) => groups.filter(g => g.names.some(n => n.toLowerCase() === name.toLowerCase())).length;
+    const places = pos => data.weeks.flatMap(w => w.places.filter(p => p.pos === pos));
+    const shots = pos => data.weeks.flatMap(w => w.shotguns.filter(g => g.pos === pos));
+    data.managers = data.managers.map(m => ({
+      ...m,
+      top1: count(m.name, places(1)), top2: count(m.name, places(2)),
+      top3: count(m.name, places(3)), top4: count(m.name, places(4)),
+      last: count(m.name, shots('last')), second_last: count(m.name, shots('2nd last')),
+    }));
+    return data;
+  }
+
   function computeTickerInsights() {
     const insights = {
       highest: { points: -Infinity, manager: '', gw: null, tied: 1 },
@@ -7694,7 +7727,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
       await Promise.all(SEASON_FILES.map(async s => {
         const res = await fetch('data/seasons/' + s.file + '.json?nocache=' + Date.now());
         if (!res.ok) return;
-        const data = await res.json();
+        const data = useFullFinishCounts(await res.json());
         // Map top1-4 (weekly finishes) to w1-4
         if (data.managers) {
           data.managers = data.managers.map(m => ({
@@ -7738,30 +7771,14 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
 
             window._historyLoadInProgress = false;
             await loadHistoryFromGWFiles('2025-2026');
+            // Jeff was kicked mid-season so he isn't in gw38 — rank him in the weeks he played
+            window._ghostManagers = { ...(window._ghostManagers || {}), 9999999: { id: 9999999, name: 'Jeff Wright', team: "Jeff's Team" } };
             try {
               const gr = await fetch('data/2025-2026/guinness-misses.json');
               state.guinnessDebts = gr.ok ? await gr.json() : {};
             } catch(e) { state.guinnessDebts = {}; }
 
-            const weeklyFinishes2025 = {};
-            const allGWs2025 = [...new Set(Object.values(state.gwHistory).flatMap(h => h.map(e => e.event)))];
-            allGWs2025.forEach(gw => {
-              const gwRanked = state.managers
-                .map(m => ({ id:m.id, name:m.name, pts:(state.gwHistory[m.id]||[]).find(h=>h.event===gw)?.points||0 }))
-                .filter(m => m.pts > 0).sort((a,b) => b.pts - a.pts);
-              const prizes2025 = computeWeeklyPrizes(gwRanked, '2025-2026');
-              gwRanked.forEach(m => {
-                if (!weeklyFinishes2025[m.name]) weeklyFinishes2025[m.name] = { w1:0, w2:0, w3:0, w4:0 };
-                const p = prizes2025[m.id];
-                if (p?.prize > 0) {
-                  const rank = gwRanked.findIndex(r=>r.id===m.id)+1;
-                  if (rank===1) weeklyFinishes2025[m.name].w1++;
-                  else if (rank===2) weeklyFinishes2025[m.name].w2++;
-                  else if (rank===3) weeklyFinishes2025[m.name].w3++;
-                  else weeklyFinishes2025[m.name].w4++;
-                }
-              });
-            });
+            const weeklyFinishes2025 = computeWeeklyFinishes(38);
 
             const liveStats2025 = computeSeasonStats(38, '2025-2026');
             const seasonRanked2025 = [...state.managers].sort((a,b) => {
@@ -7785,11 +7802,12 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
                   const kluis = m.name==='Jack Bernatchez' ? 100 : 0;
                   return { name:m.name, earned:(s.moneyWon||0)+sp+cp+kluis,
                     guinness: getTotalGuinnesses(m.name, s.bottom2||0), missedBeers: (state.guinnessDebts?.[m.name]?.missed_gws||[]).length,
-                    top1:0,top2:0,top3:0,top4:0,last:0,
+                    top1:0,top2:0,top3:0,top4:0,last:weeklyFinishes2025[m.name]?.last||0,
                     w1:weeklyFinishes2025[m.name]?.w1||0, w2:weeklyFinishes2025[m.name]?.w2||0,
-                    w3:weeklyFinishes2025[m.name]?.w3||0, w4:weeklyFinishes2025[m.name]?.w4||0 };
+                    w3:weeklyFinishes2025[m.name]?.w3||0, w4:weeklyFinishes2025[m.name]?.w4||0,
+                    w5:weeklyFinishes2025[m.name]?.w5||0, w6:weeklyFinishes2025[m.name]?.w6||0 };
                 }),
-                { name:'Jeff Wright', earned:0, guinness:5, missedBeers:3, top1:0,top2:0,top3:0,top4:0,last:0 }
+                { name:'Jeff Wright', earned:0, guinness:5, missedBeers:3, top1:0,top2:0,top3:0,top4:0,last:weeklyFinishes2025['Jeff Wright']?.last||0 }
               ],
               awards: {
                 League: { winner:seasonRanked2025[0]?.name, runner_up:seasonRanked2025[1]?.name, third:seasonRanked2025[2]?.name, fourth:seasonRanked2025[3]?.name, fifth:seasonRanked2025[4]?.name },
@@ -7838,23 +7856,11 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
 
           window._historyLoadInProgress = false;
           await loadHistoryFromGWFiles('2025-2026');
+            // Jeff was kicked mid-season so he isn't in gw38 — rank him in the weeks he played
+            window._ghostManagers = { ...(window._ghostManagers || {}), 9999999: { id: 9999999, name: 'Jeff Wright', team: "Jeff's Team" } };
 
           // Compute weekly finishes for 2025/26
-          const weeklyFinishes2025 = {};
-          const allGWs = [...new Set(Object.values(state.gwHistory).flatMap(h => h.map(e => e.event)))];
-          allGWs.forEach(gw => {
-            const gwRanked = state.managers
-              .map(m => ({ id: m.id, name: m.name, pts: (state.gwHistory[m.id]||[]).find(h=>h.event===gw)?.points || 0 }))
-              .filter(m => m.pts > 0)
-              .sort((a,b) => b.pts - a.pts);
-            gwRanked.forEach((m, i) => {
-              if (!weeklyFinishes2025[m.name]) weeklyFinishes2025[m.name] = { w1:0, w2:0, w3:0, w4:0 };
-              if (i === 0) weeklyFinishes2025[m.name].w1++;
-              else if (i === 1) weeklyFinishes2025[m.name].w2++;
-              else if (i === 2) weeklyFinishes2025[m.name].w3++;
-              else if (i === 3) weeklyFinishes2025[m.name].w4++;
-            });
-          });
+          const weeklyFinishes2025 = computeWeeklyFinishes(38);
 
           // Load cup data
           try {
@@ -7896,11 +7902,13 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
                   earned: (s.moneyWon||0) + sp + cp + kluis,
                   guinness: getTotalGuinnesses(m.name, s.bottom2||0),
                   missedBeers: (state.guinnessDebts?.[m.name]?.missed_gws||[]).length,
-                  top1:0, top2:0, top3:0, top4:0, last:0,
+                  top1:0, top2:0, top3:0, top4:0, last: weeklyFinishes2025[m.name]?.last || 0,
                   w1: weeklyFinishes2025[m.name]?.w1 || 0,
                   w2: weeklyFinishes2025[m.name]?.w2 || 0,
                   w3: weeklyFinishes2025[m.name]?.w3 || 0,
                   w4: weeklyFinishes2025[m.name]?.w4 || 0,
+                  w5: weeklyFinishes2025[m.name]?.w5 || 0,
+                  w6: weeklyFinishes2025[m.name]?.w6 || 0,
                 };
               }),
               // Hardcode kicked mid-season managers
@@ -7909,7 +7917,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
                 earned: 0,
                 guinness: 5,
                 missedBeers: 3,
-                top1:0, top2:0, top3:0, top4:0, last:0,
+                top1:0, top2:0, top3:0, top4:0, last: weeklyFinishes2025['Jeff Wright']?.last || 0,
               }
             ],
             awards: {
@@ -7935,7 +7943,10 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
 
       // Build current season data from live state
       const currentLabel = CURRENT_SEASON_SHORT;
-      const currentStats = computeSeasonStats(state.latestGW, CURRENT_SEASON);
+      // Completed GWs only, same as the cards
+      const doneGW = state.isRecentlyCompleted ? state.liveGW : (state.isLive ? state.liveGW - 1 : state.latestGW);
+      const currentStats = computeSeasonStats(doneGW, CURRENT_SEASON);
+      const currentFinishes = computeWeeklyFinishes(doneGW);
       const beerGW = getBeerGW();
       const beerStats = computeSeasonStats(beerGW, CURRENT_SEASON);
 
@@ -7970,7 +7981,9 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
           earned: (s.moneyWon || 0) + seasonPrize + cupPrize,
           guinness: getTotalGuinnesses(m.name, beerStats[m.id]?.bottom2 || 0, beerGW + 1),
           missedBeers: (guinnessData[m.name]?.missed_gws || []).length,
-          top1: 0, top2: 0, top3: 0, top4: 0, last: 0,
+          top1: 0, top2: 0, top3: 0, top4: 0,
+          w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, w6: 0, last: 0,
+          ...currentFinishes[m.name],
           _seasonPos: pos - 1,
         };
       });
@@ -8016,10 +8029,10 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
         Object.entries(seasonData).forEach(([slabel, sdata]) => {
           (sdata.managers||[]).forEach(m => {
             const name = normH(m.name);
-            if (!mgrs[name]) mgrs[name] = { name, seasons:0, earned:0, guinness:0, missedBeers:0, s1st:0, s2nd:0, s3rd:0, s4th:0, s5th:0, cupTitles:0, cupRunnerUp:0, kluisTitles:0, leagueTitles:0, leagueRunnerUp:0, last:0, w1:0, w2:0, w3:0, w4:0 };
+            if (!mgrs[name]) mgrs[name] = { name, seasons:0, earned:0, guinness:0, missedBeers:0, s1st:0, s2nd:0, s3rd:0, s4th:0, s5th:0, cupTitles:0, cupRunnerUp:0, kluisTitles:0, leagueTitles:0, leagueRunnerUp:0, last:0, w1:0, w2:0, w3:0, w4:0, w5:0, w6:0 };
             const s = mgrs[name];
             s.seasons++; s.earned += m.earned||0; s.guinness += m.guinness||0; s.missedBeers += m.missedBeers||0;
-            s.w1 += m.w1||0; s.w2 += m.w2||0; s.w3 += m.w3||0; s.w4 += m.w4||0;
+            s.w1 += m.w1||0; s.w2 += m.w2||0; s.w3 += m.w3||0; s.w4 += m.w4||0; s.w5 += m.w5||0; s.w6 += m.w6||0;
             const la = sdata.awards?.League || {};
             if (toArrH(la.winner).map(normH).includes(name)) { s.s1st++; s.leagueTitles++; }
             else if (toArrH(la.runner_up).map(normH).includes(name)) { s.s2nd++; s.leagueRunnerUp++; }
@@ -8098,7 +8111,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
           leagueTitles: 0, leagueRunnerUp: 0, cupTitles: 0, cupRunnerUp: 0,
           kluisTitles: 0,
           s1st: 0, s2nd: 0, s3rd: 0, s4th: 0, s5th: 0,
-          w1: 0, w2: 0, w3: 0, w4: 0,
+          w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, w6: 0,
           seasonResults: {}
         };
         const s = managers[name];
@@ -8106,7 +8119,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
         s.missedBeers += m.missedBeers||0;
         s.top1 += m.top1||0; s.top2 += m.top2||0; s.top3 += m.top3||0;
         s.top4 += m.top4||0; s.last += m.last||0;
-        s.w1 += m.w1||0; s.w2 += m.w2||0; s.w3 += m.w3||0; s.w4 += m.w4||0;
+        s.w1 += m.w1||0; s.w2 += m.w2||0; s.w3 += m.w3||0; s.w4 += m.w4||0; s.w5 += m.w5||0; s.w6 += m.w6||0;
         let badge = '';
         if (normName(league.winner) === name) { badge += '🥇'; s.leagueTitles++; s.s1st++; }
         else if (toArr(league.runner_up).map(normName).includes(name)) { badge += '🥈'; s.leagueRunnerUp++; s.s2nd++; }
@@ -8173,7 +8186,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
     if (byCups)   cards += statCard('🏆 Most Cups', namesStr(byCups.names) + '<br>' + byCups.value + '', 'stat-card-gold');
     if (byBeers)  cards += statCard('🍺 Most Beers', namesStr(byBeers.names) + '<br>' + byBeers.value);
     if (byKluis)  cards += statCard('🎬 Most Kluis Rolling Can Awards', namesStr(byKluis.names) + '<br>' + byKluis.value + '', 'stat-card-gold');
-    if (byLast)   cards += statCard('💀 Most Last Place', namesStr(byLast.names) + '<br>' + byLast.value.toFixed(1) + '', 'stat-card-red');
+    if (byLast)   cards += statCard('💀 Most Last Place', namesStr(byLast.names) + '<br>' + byLast.value, 'stat-card-red');
     cards += bigCard('⌛ Seasons', seasonLabels.length + '');
     cards += bigCard('👥 All-Time Managers', Object.keys(managers).length + '');
 
@@ -8304,6 +8317,8 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
       html += atChip('🥈', m.w2 || 0, 'var(--text2)', 'var(--bg3)', m.w2 > 0);
       html += atChip('🥉', m.w3 || 0, 'var(--text2)', 'var(--bg3)', m.w3 > 0);
       html += atChip('4️⃣', m.w4 || 0, 'var(--text2)', 'var(--bg3)', m.w4 > 0);
+      html += atChip('5️⃣', m.w5 || 0, 'var(--text2)', 'var(--bg3)', m.w5 > 0);
+      html += atChip('6️⃣', m.w6 || 0, 'var(--text2)', 'var(--bg3)', m.w6 > 0);
       html += '</div>';
       // Row 2: Cups
       html += '<div style="font-size:9px;color:var(--text3);font-family:var(--font-mono);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;">Cups</div>';
@@ -8314,7 +8329,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
       // Row 3: Guinness
       html += '<div style="font-size:9px;color:var(--text3);font-family:var(--font-mono);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;">Guinness</div>';
       html += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">';
-      html += atChip('💀', m.last ? m.last.toFixed(1) : 0, 'var(--red)', 'var(--red-dim)', m.last > 0);
+      html += atChip('💀', m.last || 0, 'var(--red)', 'var(--red-dim)', m.last > 0);
       html += atChip('🍺', m.guinness || 0, 'var(--amber)', 'var(--amber-dim)', m.guinness > 0);
       html += atChip('🍺❌', m.missedBeers || 0, 'var(--red)', 'var(--red-dim)', m.missedBeers > 0);
       html += atChip('🎬', m.kluisTitles || 0, '#FFD700', 'rgba(255,215,0,0.1)', m.kluisTitles > 0);
@@ -9117,7 +9132,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
     // Update right side of each card to show sort value
     const sortMeta = {
       earned:      { label: 'earned',  fmt: v => '$' + (+v).toFixed(2), color: v => v > 0 ? 'var(--green)' : 'var(--text3)' },
-      last:        { label: 'last',    fmt: v => v ? (+v).toFixed(1) : '—', color: () => 'var(--red)' },
+      last:        { label: 'last',    fmt: v => v || '—', color: () => 'var(--red)' },
       guinness:    { label: 'beers',   fmt: v => v || '—', color: v => v > 0 ? 'var(--amber)' : 'var(--text3)' },
       missedBeers: { label: 'missed',  fmt: v => v || '—', color: v => v > 0 ? 'var(--red)' : 'var(--text3)' },
     };
@@ -11023,7 +11038,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
     try {
       const res = await fetch('data/seasons/' + file + '.json?nocache=' + Date.now());
       if (!res.ok) throw new Error('Season data not yet available. Push data/seasons/' + file + '.json to enable this view.');
-      const data = await res.json();
+      const data = useFullFinishCounts(await res.json());
       window._histData = data;
       window._histSort = { col: 'earned', dir: -1 }; // reset sort on season change
       el.innerHTML = renderHistoricalSeason(data);
