@@ -1287,11 +1287,20 @@
     return (d.missed_gws || []).includes(gw);
   }
 
-  function getTotalGuinnesses(name, bottom2Count) {
+  // Last GW whose losers have had their beer: the one before the live/latest GW (all of them once the season is over)
+  function getBeerGW() {
+    if (state.isLive && !state.isRecentlyCompleted) return state.liveGW - 1;
+    return state.latestGW >= 38 ? 38 : state.latestGW - 1;
+  }
+
+  // Beers drunk = bottom finishes - one skipped beer per miss streak + make-ups.
+  // throughGW ignores misses/make-ups after that GW (omit or 38 = whole season, incl. GW39 make-ups)
+  function getTotalGuinnesses(name, bottom2Count, throughGW) {
     const d = state.guinnessDebts[name];
-    const missed = d ? (d.missed_gws || []).length : 0;
-    const madeUp = d ? (d.made_up_gws || []).length : 0;
-    return Math.max(0, bottom2Count - missed + madeUp);
+    const cap = throughGW && throughGW < 38 ? throughGW : Infinity;
+    const missed = (d?.missed_gws || []).filter(g => g <= cap).sort((a, b) => a - b);
+    const madeUp = (d?.made_up_gws || []).filter(g => g <= cap).length;
+    return Math.max(0, bottom2Count - groupMissedIncidents(missed).length + madeUp);
   }
 
   // Compute played/remaining accounting for unavailable subs
@@ -2799,13 +2808,13 @@ const subEl = document.getElementById('live-load-sub');
     }
 
     // Beers drunk only count once the next GW starts (same with or without saved JSON)
-    const _beerGW = (state.isLive && !state.isRecentlyCompleted) ? state.liveGW - 1 : state.latestGW - 1;
+    const _beerGW = getBeerGW();
     const _beerStats = _beerGW === completedGWs ? stats : (_beerGW > 0 ? computeSeasonStats(_beerGW) : {});
     const rows = state.managers.map(m => {
       const s = stats[m.id] || {};
       const gmisses = getGuinnessOwed(m.name);
       const missedG = (state.guinnessDebts[m.name]?.missed_gws || []).length;
-      const totalG = getTotalGuinnesses(m.name, _beerStats[m.id]?.bottom2 || 0);
+      const totalG = getTotalGuinnesses(m.name, _beerStats[m.id]?.bottom2 || 0, _beerGW + 1);
       const latestHist = (state.gwHistory[m.id] || []).find(h => h.event === currentGW);
       // Use live score if available, fall back to history
       const liveScore = liveScoreMap[m.id];
@@ -3134,10 +3143,8 @@ const subEl = document.getElementById('live-load-sub');
     const mostBottom2 = state.historyLoaded ? [...rows2].sort((a,b) => b.bottom2 - a.bottom2)[0] : null;
     const mostTop4 = state.historyLoaded ? [...rows2].sort((a,b) => b.top4 - a.top4)[0] : null;
     const mostGuinness = state.historyLoaded ? [...rows2].sort((a,b) => b.totalG - a.totalG)[0] : null;
-    // Guinness only confirmed after next GW starts — between GWs use previous GW stats
-    const guinnessGW = (state.isLive && !state.isRecentlyCompleted) ? currentGW : Math.max(1, currentGW - 1);
-    const guinnessStats = computeSeasonStats(guinnessGW);
-    const guinnessRows = rows2.map(m => ({ ...m, totalG: getTotalGuinnesses(m.name, guinnessStats[m.id]?.bottom2 || 0) }));
+    // Same totals as the cards (beers only count once the next GW starts)
+    const guinnessRows = [...rows2];
     const totalGuinnessChugged = guinnessRows.reduce((sum, m) => sum + m.totalG, 0);
     const mostGuinnessRow = guinnessRows.filter(m => m.totalG > 0).sort((a,b) => b.totalG - a.totalG)[0] || null;
 
@@ -5075,13 +5082,14 @@ try {
       // Build enriched rows with all sortable fields
       let displayRank = 1;
       const gwSeasonStats = computeSeasonStats(gw);
+      const gwBeerStats = gw >= 38 ? gwSeasonStats : computeSeasonStats(gw - 1); // beers count one GW later, like the current cards
       const enriched = ranked.map((m, idx) => {
         if (idx > 0 && ranked[idx].gwPoints < ranked[idx-1].gwPoints) displayRank = idx + 1;
         const p = weekPrizes[m.id];
         const gwHistEntry = (state.gwHistory[m.id] || []).find(h => h.event === gw);
         const gwTotal = gwHistEntry ? gwHistEntry.total_points : m.total;
         const s = gwSeasonStats[m.id] || {};
-        const totalG = getTotalGuinnesses(m.name, (s||{}).bottom2 || 0);
+        const totalG = getTotalGuinnesses(m.name, gwBeerStats[m.id]?.bottom2 || 0, gw);
         return { ...m, _displayRank: displayRank, _prize: p.prize, _shotgun: p.shotgun, _ineligible: p.ineligible, chip: chips[m.id] || null, gwTotal, top4: (s||{}).top4 || 0, bottom2: (s||{}).bottom2 || 0, totalG };
       });
 
@@ -7965,6 +7973,8 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
       // Build current season data from live state
       const currentLabel = CURRENT_SEASON_SHORT;
       const currentStats = computeSeasonStats(state.latestGW, CURRENT_SEASON);
+      const beerGW = getBeerGW();
+      const beerStats = computeSeasonStats(beerGW, CURRENT_SEASON);
 
       // Get season standings (by total points)
       const seasonRanked = state.managers.map(m => {
@@ -7995,7 +8005,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
         return {
           name: m.name,
           earned: (s.moneyWon || 0) + seasonPrize + cupPrize,
-          guinness: getTotalGuinnesses(m.name, s.bottom2 || 0),
+          guinness: getTotalGuinnesses(m.name, beerStats[m.id]?.bottom2 || 0, beerGW + 1),
           top1: 0, top2: 0, top3: 0, top4: 0, last: 0,
           _seasonPos: pos - 1,
         };
@@ -9725,7 +9735,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
       if (!season) return;
       const mgr = season.managers?.find(mm => normName(mm.name) === name);
       const wasIn = mgr !== undefined;
-      bCum += wasIn ? (mgr?.guinness || 0) + (mgr?.missedBeers || 0) : 0;
+      bCum += wasIn ? (mgr?.guinness || 0) : 0;
       bData.push(bCum);
       bInLeague.push(wasIn);
     });
@@ -9739,7 +9749,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
         if (!season) return;
         const mgr = season.managers?.find(mm => normName(mm.name) === cmpN);
         const wasIn = mgr !== undefined;
-        cmpBCum += wasIn ? (mgr?.guinness || 0) + (mgr?.missedBeers || 0) : 0;
+        cmpBCum += wasIn ? (mgr?.guinness || 0) : 0;
         cmpBData.push(cmpBCum);
         cmpBInLeague.push(wasIn);
       });
