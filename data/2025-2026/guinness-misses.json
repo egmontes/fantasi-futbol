@@ -1,7 +1,7 @@
 {
   "Aidan White":        { "missed_gws": [], "made_up_gws": [] },
   "Alex Mack":          { "missed_gws": [], "made_up_gws": [] },
-  "Andrew DeNucci":     { "missed_gws": [10], "made_up_gws": [11, 11] },
+  "Andrew DeNucci":     { "missed_gws": [11], "made_up_gws": [12, 12] },
   "Collin Johnston":    { "missed_gws": [28], "made_up_gws": [29, 29] },
   "David Bambrick":     { "missed_gws": [3, 14, 32], "made_up_gws": [4, 4, 15, 15, 33, 33] },
   "Eddy Garcia-Montes": { "missed_gws": [], "made_up_gws": [] },

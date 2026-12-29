@@ -2063,6 +2063,10 @@ async function init() {
   }
 
   // Given sorted ranked rows, compute prize and shotgun assignments with tie splitting
+  // Paid places / shotgun places for the season on screen (labels only)
+  const topN = () => window.__viewingSeason === '2025-2026' ? 4 : 6;
+  const botN = () => window.__viewingSeason === '2025-2026' ? 2 : 4;
+
   function computeWeeklyPrizes(ranked, season, skipGuinness) {
     const n = ranked.length;
     const prizes = {}; // managerId -> { prize, shotgun, ineligible }
@@ -3175,8 +3179,8 @@ const subEl = document.getElementById('live-load-sub');
       (completedGWsForPool > 0 || isSeasonOver ? '<div class="stat-card"><div class="s-label">' + (isSeasonOver ? '💵 Total Payouts' : '💵 Payouts So Far') + '</div><div class="s-value big-value">$' + totalPool + '</div></div>' : '') +
       '<div class="stat-card stat-card-guinness"><div class="s-label">🍺 Guinness Chugged</div><div class="s-value big-value">' + totalGuinnessChugged + '</div></div>' +
       (mostGuinnessRow && mostGuinnessRow.totalG > 0 ? '<div class="stat-card stat-card-guinness"><div class="s-label">🍺 Most Guinness</div><div class="s-value">' + tieStr(mostGuinnessRow.name, guinnessRows.filter(m => m.totalG === mostGuinnessRow.totalG).length, m => m.totalG) + '<br>' + mostGuinnessRow.totalG + '</div></div>' : '') +
-      (mostTop4 && mostTop4.top4 > 0 ? '<div class="stat-card stat-card-green"><div class="s-label">🏆 Most Top 6 Finishes</div><div class="s-value">' + tieStr(mostTop4.name, rows2.filter(m => m.top4 === mostTop4.top4).length, m => m.top4) + '<br>' + mostTop4.top4 + ' times</div></div>' : '') +
-      (mostBottom2 && mostBottom2.bottom2 > 0 ? '<div class="stat-card stat-card-red"><div class="s-label">💀 Most Bottom 4 Finishes</div><div class="s-value">' + tieStr(mostBottom2.name, rows2.filter(m => m.bottom2 === mostBottom2.bottom2).length, m => m.bottom2) + '<br>' + mostBottom2.bottom2 + ' times</div></div>' : '') +
+      (mostTop4 && mostTop4.top4 > 0 ? '<div class="stat-card stat-card-green"><div class="s-label">🏆 Most Top ' + topN() + ' Finishes</div><div class="s-value">' + tieStr(mostTop4.name, rows2.filter(m => m.top4 === mostTop4.top4).length, m => m.top4) + '<br>' + mostTop4.top4 + ' times</div></div>' : '') +
+      (mostBottom2 && mostBottom2.bottom2 > 0 ? '<div class="stat-card stat-card-red"><div class="s-label">💀 Most Bottom ' + botN() + ' Finishes</div><div class="s-value">' + tieStr(mostBottom2.name, rows2.filter(m => m.bottom2 === mostBottom2.bottom2).length, m => m.bottom2) + '<br>' + mostBottom2.bottom2 + ' times</div></div>' : '') +
       '<div class="stat-card stat-card-green"><div class="s-label">🟢 Highest GW Score</div><div class="s-value">' + tickerNamesStr(tickerInsights.highest.manager, tickerInsights.highest.tied) + '<br>GW' + tickerInsights.highest.gw + ' · ' + tickerInsights.highest.points + ' pts' + '</div></div>' +
       '<div class="stat-card stat-card-red"><div class="s-label">🔴 Lowest GW Score</div><div class="s-value">' + tickerNamesStr(tickerInsights.lowest.manager, tickerInsights.lowest.tied) + '<br>GW' + tickerInsights.lowest.gw + ' · ' + tickerInsights.lowest.points + ' pts' + '</div></div>' +
       '<div class="stat-card"><div class="s-label">👑 Biggest Win Margin</div><div class="s-value">' + esc(tickerInsights.biggestMargin.manager) + '<br>GW' + tickerInsights.biggestMargin.gw + ' · ' + tickerInsights.biggestMargin.margin + ' pts' + '</div></div>' +
@@ -3204,8 +3208,8 @@ const subEl = document.getElementById('live-load-sub');
       (!isSeasonOver && (state.isLive || (window._playedCache || {})[currentGW]) ? '<th style="width:60px" ' + thClass('played') + ' data-col="played" title="Players played / total">Played</th>' : '') +
       (!isSeasonOver ? '<th style="width:90px" ' + thClass('captain') + ' data-col="captain">Captain</th>' : '') +
       '<th style="width:70px" ' + thClass('pts') + ' data-col="pts">Total PTS</th>' +
-      '<th style="width:60px;text-align:center" ' + thClass('top4') + ' data-col="top4" title="Top-6 finishes">Top 6</th>' +
-      '<th style="width:60px;text-align:center" ' + thClass('bot2') + ' data-col="bot2" title="Bottom-4 finishes">Bot 4</th>' +
+      '<th style="width:60px;text-align:center" ' + thClass('top4') + ' data-col="top4" title="Top-' + topN() + ' finishes">Top ' + topN() + '</th>' +
+      '<th style="width:60px;text-align:center" ' + thClass('bot2') + ' data-col="bot2" title="Bottom-' + botN() + ' finishes">Bot ' + botN() + '</th>' +
       '<th style="width:80px" ' + thClass('earned') + ' data-col="earned">Earned</th>' +
       '<th style="width:70px;text-align:center" ' + thClass('gmisses') + ' data-col="gmisses" title="Missed Guinness shotguns owed">🍺 Owes</th>' +
       '<th style="width:70px;text-align:center" ' + thClass('missed') + ' data-col="missed" title="Shotguns missed this season">🍺 Missed</th>' +
@@ -3345,8 +3349,8 @@ const subEl = document.getElementById('live-load-sub');
       { key: 'pts', label: 'Total Pts' },
       ...(!isSeasonOver ? [{ key: 'gwpts', label: 'GW Pts' }] : []),
       { key: 'earned', label: 'Earned' },
-      { key: 'top4', label: 'Top 6' },
-      { key: 'bottom2', label: 'Bot 4' },
+      { key: 'top4', label: 'Top ' + topN() },
+      { key: 'bottom2', label: 'Bot ' + botN() },
       { key: 'totalG', label: 'Total 🍺' },
     ];
     if (state.isLive && !hasLiveScores) {
@@ -3457,8 +3461,8 @@ const subEl = document.getElementById('live-load-sub');
           + '<span style="color:' + activeColor + ';">' + label + '</span>'
           + '<span style="color:var(--text);">' + value + '</span>'
           + '</span>';
-        if (m.top4 > 0) html += '<span class="season-stat-badge" data-sort-key="top4" style="font-size:11px;font-family:var(--font-mono);background:var(--green-dim);border-radius:6px;padding:3px 8px;display:' + (activeSortKey === 'top4' ? 'none' : 'inline-flex') + ';gap:2px;"><span style="color:var(--green);">Top 6:</span><span style="color:var(--text);">' + m.top4 + '</span></span>';
-        if (m.bottom2 > 0) html += '<span class="season-stat-badge" data-sort-key="bottom2" style="font-size:11px;font-family:var(--font-mono);background:var(--red-dim);border-radius:6px;padding:3px 8px;display:' + (activeSortKey === 'bottom2' ? 'none' : 'inline-flex') + ';gap:2px;"><span style="color:var(--red);">Bot 4:</span><span style="color:var(--text);">' + m.bottom2 + '</span></span>';
+        if (m.top4 > 0) html += '<span class="season-stat-badge" data-sort-key="top4" style="font-size:11px;font-family:var(--font-mono);background:var(--green-dim);border-radius:6px;padding:3px 8px;display:' + (activeSortKey === 'top4' ? 'none' : 'inline-flex') + ';gap:2px;"><span style="color:var(--green);">Top ' + topN() + ':</span><span style="color:var(--text);">' + m.top4 + '</span></span>';
+        if (m.bottom2 > 0) html += '<span class="season-stat-badge" data-sort-key="bottom2" style="font-size:11px;font-family:var(--font-mono);background:var(--red-dim);border-radius:6px;padding:3px 8px;display:' + (activeSortKey === 'bottom2' ? 'none' : 'inline-flex') + ';gap:2px;"><span style="color:var(--red);">Bot ' + botN() + ':</span><span style="color:var(--text);">' + m.bottom2 + '</span></span>';
         if (m.totalG > 0) html += '<span class="season-stat-badge badge-amber" data-sort-key="totalG" style="display:' + (activeSortKey === 'totalG' ? 'none' : 'inline-flex') + ';"><span style="color:var(--amber);">🍺 Tot:</span><span style="color:var(--text);">' + m.totalG + '</span></span>';
         if (m.gmisses > 0) html += '<span class="badge-amber"><span style="color:var(--amber);">🍺 Owes:</span><span style="color:var(--text);">' + m.gmisses + '</span></span>';
         if (m.missedG > 0) html += chip('Missed:', m.missedG, 'var(--red)', 'var(--red-dim)');
@@ -3500,8 +3504,8 @@ const subEl = document.getElementById('live-load-sub');
       const gwRightLabel = (() => {
         if (activeSortKey === 'gwpts') return 'gw pts';
         if (activeSortKey === 'earned') return 'earned';
-        if (activeSortKey === 'top4') return 'top 6';
-        if (activeSortKey === 'bottom2') return 'bot 4';
+        if (activeSortKey === 'top4') return 'top ' + topN();
+        if (activeSortKey === 'bottom2') return 'bot ' + botN();
         if (activeSortKey === 'totalG') return 'total 🍺';
         return 'total';
       })();
@@ -3526,7 +3530,7 @@ const subEl = document.getElementById('live-load-sub');
         html += '<div style="font-size:11px;color:var(--theme);font-family:var(--font-mono);">' + esc(km.team) + '</div>';
         html += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;">';
         html += '<span style="font-size:11px;font-family:var(--font-mono);color:var(--text3);background:var(--bg3);border-radius:6px;padding:3px 8px;">$0.00</span>';
-        html += '<span style="font-size:11px;font-family:var(--font-mono);color:var(--red);background:var(--red-dim);border-radius:6px;padding:3px 8px;display:inline-flex;gap:2px;"><span style="color:var(--red);">Bot 4:</span><span style="color:var(--text);">2</span></span>';
+        html += '<span style="font-size:11px;font-family:var(--font-mono);color:var(--red);background:var(--red-dim);border-radius:6px;padding:3px 8px;display:inline-flex;gap:2px;"><span style="color:var(--red);">Bot ' + botN() + ':</span><span style="color:var(--text);">2</span></span>';
         html += '<span style="font-size:11px;font-family:var(--font-mono);color:var(--amber);background:var(--amber-dim);border-radius:6px;padding:3px 8px;display:inline-flex;gap:2px;"><span style="color:var(--amber);">Total 🍺:</span><span style="color:var(--text);">5</span></span>';
         html += '<span style="font-size:11px;font-family:var(--font-mono);color:var(--amber);background:var(--amber-dim);border-radius:6px;padding:3px 8px;display:inline-flex;gap:2px;"><span style="color:var(--amber);">🍺 Owes:</span><span style="color:var(--text);">4</span></span>';
         html += '<span style="font-size:11px;font-family:var(--font-mono);color:var(--red);background:var(--red-dim);border-radius:6px;padding:3px 8px;display:inline-flex;gap:2px;"><span style="color:var(--red);">Missed:</span><span style="color:var(--text);">3</span></span>';
@@ -3671,8 +3675,8 @@ const subEl = document.getElementById('live-load-sub');
         pts:     { label: 'total',    fmt: v => v, color: () => 'var(--theme)' },
         gwpts:   { label: 'gw pts', fmt: v => v !== null && v !== undefined ? v : '—', color: v => v !== null && v !== undefined ? 'var(--theme)' : 'var(--text3)' },
         earned:  { label: 'earned', fmt: v => '$' + (+v).toFixed(2), color: v => v > 0 ? 'var(--green)' : 'var(--text3)' },
-        top4:    { label: 'top 6',  fmt: v => v || '0', color: v => v > 0 ? 'var(--green)' : 'var(--text3)' },
-        bottom2: { label: 'bot 4',  fmt: v => v || '0', color: v => v > 0 ? 'var(--red)' : 'var(--text3)' },
+        top4:    { label: 'top ' + topN(),  fmt: v => v || '0', color: v => v > 0 ? 'var(--green)' : 'var(--text3)' },
+        bottom2: { label: 'bot ' + botN(),  fmt: v => v || '0', color: v => v > 0 ? 'var(--red)' : 'var(--text3)' },
         totalG:  { label: '🍺 total', fmt: v => v || '0', color: v => v > 0 ? 'var(--amber)' : 'var(--text3)' },
       };
       const scm = scMeta[key] || scMeta.pts;
@@ -4054,6 +4058,10 @@ const cachedManager = gwCacheFile?.managers?.find(m => m.id === managerId);
             // Try to use picks from GW cache file first (more reliable for past seasons)
             if (cachedManager?.picks?.length) {
               picks = { picks: cachedManager.picks, active_chip: cachedManager.chip || null };
+            } else if (gwCacheFile && window.__viewingSeason && window.__viewingSeason !== CURRENT_SEASON) {
+              // Past season with no saved team — don't ask FPL, entry IDs belong to someone else now
+              drawerTd.innerHTML = '<div class="manager-drawer-inner"><span style="color:var(--text3);font-size:12px;">Team not saved for this week</span></div>';
+              return;
             } else {
               picks = window._picksCache?.[cacheKey] || await fetchFPL('entry/' + managerId + '/event/' + drawerGW + '/picks/');
             }
@@ -5229,8 +5237,8 @@ try {
         { key: 'gwPoints', label: 'GW Pts' },
         { key: 'gwTotal', label: 'Total Pts' },
         { key: '_prize', label: 'Earned' },
-        { key: 'top4', label: 'Top 6' },
-        { key: 'bottom2', label: 'Bot 4' },
+        { key: 'top4', label: 'Top ' + topN() },
+        { key: 'bottom2', label: 'Bot ' + botN() },
         { key: 'totalG', label: 'Total 🍺' },
       ];
       html += '<div class="weekly-cards">';
@@ -5293,8 +5301,8 @@ try {
         html += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;">';
         const gwEarned = gwSeasonStats[m.id]?.moneyWon || 0;
         if (gwEarned > 0) html += '<span class="gw-season-badge" data-sort-key="_prize" style="font-size:11px;font-family:var(--font-mono);color:var(--green);background:var(--green-dim);border-radius:6px;padding:3px 8px;display:' + (_gwSortKey === '_prize' ? 'none' : 'inline-block') + ';">$' + gwEarned.toFixed(2) + '</span>';
-        if (m.top4 > 0) html += '<span class="gw-season-badge" data-sort-key="top4" style="font-size:11px;font-family:var(--font-mono);background:var(--green-dim);border-radius:6px;padding:3px 8px;display:' + (_gwSortKey === 'top4' ? 'none' : 'inline-flex') + ';gap:2px;"><span style="color:var(--green);">Top 6:</span><span style="color:var(--text);">' + m.top4 + '</span></span>';
-        if (m.bottom2 > 0) html += '<span class="gw-season-badge" data-sort-key="bottom2" style="font-size:11px;font-family:var(--font-mono);background:var(--red-dim);border-radius:6px;padding:3px 8px;display:' + (_gwSortKey === 'bottom2' ? 'none' : 'inline-flex') + ';gap:2px;"><span style="color:var(--red);">Bot 4:</span><span style="color:var(--text);">' + m.bottom2 + '</span></span>';
+        if (m.top4 > 0) html += '<span class="gw-season-badge" data-sort-key="top4" style="font-size:11px;font-family:var(--font-mono);background:var(--green-dim);border-radius:6px;padding:3px 8px;display:' + (_gwSortKey === 'top4' ? 'none' : 'inline-flex') + ';gap:2px;"><span style="color:var(--green);">Top ' + topN() + ':</span><span style="color:var(--text);">' + m.top4 + '</span></span>';
+        if (m.bottom2 > 0) html += '<span class="gw-season-badge" data-sort-key="bottom2" style="font-size:11px;font-family:var(--font-mono);background:var(--red-dim);border-radius:6px;padding:3px 8px;display:' + (_gwSortKey === 'bottom2' ? 'none' : 'inline-flex') + ';gap:2px;"><span style="color:var(--red);">Bot ' + botN() + ':</span><span style="color:var(--text);">' + m.bottom2 + '</span></span>';
         const cardOwed = getGuinnessOwedAtGW(m.name, gw);
         const cardMissed = didMissGW(m.name, gw);
         if (m.totalG > 0) html += '<span class="gw-season-badge badge-amber" data-sort-key="totalG" style="display:' + (_gwSortKey === 'totalG' ? 'none' : 'inline-flex') + ';"><span style="color:var(--amber);">🍺 Tot:</span><span style="color:var(--text);">' + m.totalG + '</span></span>';
@@ -5331,8 +5339,8 @@ try {
           if (k === 'gwPoints') return 'gw pts';
           if (k === 'gwTotal') return 'total';
           if (k === '_prize') return 'earned';
-          if (k === 'top4') return 'top 6';
-          if (k === 'bottom2') return 'bot 4';
+          if (k === 'top4') return 'top ' + topN();
+          if (k === 'bottom2') return 'bot ' + botN();
           if (k === 'totalG') return 'total 🍺';
           return 'gw pts';
         })();
@@ -6052,7 +6060,7 @@ async function buildPrompt(gw) {
       const seasonRankChange = prevSeasonRank ? prevSeasonRank - seasonRank : 0; // positive = moved up
       const seasonRankStr = seasonRankChange > 0 ? ' ↑' + seasonRankChange : seasonRankChange < 0 ? ' ↓' + Math.abs(seasonRankChange) : ' (no change)';
 
-      let line = m._displayRank + '. ' + m.name + ' (' + m.team + '): ' + m.gwPoints + ' pts | Season: ' + gwTotal + ' (Rank ' + seasonRank + seasonRankStr + ') | Top-6: ' + s.top4 + ' | Bot-4: ' + s.bottom2 + ' | ' + result;
+      let line = m._displayRank + '. ' + m.name + ' (' + m.team + '): ' + m.gwPoints + ' pts | Season: ' + gwTotal + ' (Rank ' + seasonRank + seasonRankStr + ') | Top-' + topN() + ': ' + s.top4 + ' | Bot-' + botN() + ': ' + s.bottom2 + ' | ' + result;
       if (extras.length > 0) line += ' | ' + extras.join(' | ');
       return line;
     }).join('\n');
