@@ -1155,7 +1155,7 @@
   // Rules per incident starting at GW s with length l:
   //   l=1: owe 2 from s+1 onwards, cleared by 2x made_up at s+1
   //   l=2: owe 2 from s+1, owe 3 from s+2 onwards, cleared by 3x made_up at s+2
-  //   l>=3: kicked out
+  //   l>=3: keeps escalating (l+1 owed at s+l); kicks are manual (KICKED_MANAGERS)
   function computeGuinnessState(name) {
     const d = state.guinnessDebts[name];
     if (!d) return { owedByGW: {}, kickedOut: false };
@@ -1173,9 +1173,19 @@
       const { start, len } = inc;
 
       if (len >= 3) {
-        kickedOut = true;
-        // Mark as kicked out from start+2 onwards
-        for (let g = start + 2; g <= 50; g++) owedByGW[g] = 99;
+        // Streak of 3+: keeps escalating (owe 2, 3, 4...). Kicks are set manually in KICKED_MANAGERS.
+        const clearGW = start + len;
+        for (let k = 1; k < len; k++) owedByGW[start + k] = (owedByGW[start + k] || 0) + k + 1;
+        const need = len + 1;
+        if (remainingMadeUp.filter(g => g === clearGW).length >= need) {
+          let removed = 0;
+          for (let i = remainingMadeUp.length - 1; i >= 0 && removed < need; i--) {
+            if (remainingMadeUp[i] === clearGW) { remainingMadeUp.splice(i, 1); removed++; }
+          }
+          owedByGW[clearGW] = (owedByGW[clearGW] || 0) + need;
+        } else {
+          for (let g = clearGW; g <= 50; g++) owedByGW[g] = (owedByGW[g] || 0) + need;
+        }
         continue;
       }
 
@@ -1246,8 +1256,16 @@
     return Math.max(0, fromMisses + fromLoss);
   }
 
-  function isKickedOut(name) {
-    return computeGuinnessState(name).kickedOut;
+  // Kicks are set by hand, per season — add a manager's name when the league kicks them
+  const KICKED_MANAGERS = {
+    '2023-2024': ['Kemdi Onwuzurike', 'Tom Raggio'],
+    '2024-2025': ['Ben Boldt', 'Marcus Williams'],
+    '2025-2026': ['Jeff Wright'],
+    '2026-2027': [],
+  };
+  window.KICKED_MANAGERS = KICKED_MANAGERS;
+  function isKickedOut(name, season) {
+    return (KICKED_MANAGERS[season || window.__viewingSeason || CURRENT_SEASON] || []).some(n => n.toLowerCase().trim() === String(name || '').toLowerCase().trim());
   }
 
   // Current owed for standings = owed at start of next GW
@@ -6013,7 +6031,7 @@ async function buildPrompt(gw) {
       if (gmissCount >= 2) {
         const missedGWs = getGuinnessMissedGWs(m.name).filter(g => g < gw);
         const gwStr = missedGWs.length > 0 ? ' (missed GW' + missedGWs.join(', GW') + ')' : '';
-        const dangerStr = isKickedOut(m.name) ? ' KICKED OUT OF LEAGUE' : (gmissCount >= 3 ? ' WARNING: ONE MORE MISS AND THEY ARE KICKED OUT' : '');
+        const dangerStr = isKickedOut(m.name) ? ' KICKED OUT OF LEAGUE' : '';
         extras.push('Guinness owed: ' + gmissCount + gwStr + dangerStr);
       }
       // Add cup matchup if applicable
@@ -11145,7 +11163,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
       if (cPos === 0) awards += '🏆';
       if (isKluis) awards += '🎬';
 
-      const isKickedOut = ['marcus williams','ben boldt','kemdi','tom raggio','jeff wright'].some(n => m.name.toLowerCase().includes(n));
+      const isKickedOut = ((window.KICKED_MANAGERS || {})[String(season || '').replace('/', '-')] || []).some(n => n.toLowerCase() === String(m.name || '').toLowerCase().trim());
       const histRankTheme = {
         1: { border:'rgba(255,215,0,0.9)', bg:'rgba(255,215,0,0.05)', rankColor:'#FFD700' },
         2: { border:'rgba(192,192,192,0.9)', bg:'rgba(192,192,192,0.05)', rankColor:'#C0C0C0' },
