@@ -7738,7 +7738,10 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
 
             window._historyLoadInProgress = false;
             await loadHistoryFromGWFiles('2025-2026');
-            await loadGuinnessDebts('2025-2026');
+            try {
+              const gr = await fetch('data/2025-2026/guinness-misses.json');
+              state.guinnessDebts = gr.ok ? await gr.json() : {};
+            } catch(e) { state.guinnessDebts = {}; }
 
             const weeklyFinishes2025 = {};
             const allGWs2025 = [...new Set(Object.values(state.gwHistory).flatMap(h => h.map(e => e.event)))];
@@ -7781,7 +7784,8 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
                   const cp = m.id===cwId ? CUP_2025.winner : m.id===crId ? CUP_2025.runnerUp : 0;
                   const kluis = m.name==='Jack Bernatchez' ? 100 : 0;
                   return { name:m.name, earned:(s.moneyWon||0)+sp+cp+kluis,
-                    guinness:0, missedBeers:0, top1:0,top2:0,top3:0,top4:0,last:0,
+                    guinness: getTotalGuinnesses(m.name, s.bottom2||0), missedBeers: (state.guinnessDebts?.[m.name]?.missed_gws||[]).length,
+                    top1:0,top2:0,top3:0,top4:0,last:0,
                     w1:weeklyFinishes2025[m.name]?.w1||0, w2:weeklyFinishes2025[m.name]?.w2||0,
                     w3:weeklyFinishes2025[m.name]?.w3||0, w4:weeklyFinishes2025[m.name]?.w4||0 };
                 }),
@@ -7965,6 +7969,7 @@ Tone: funny, punchy, group-chat energy. No extra commentary outside the sections
           name: m.name,
           earned: (s.moneyWon || 0) + seasonPrize + cupPrize,
           guinness: getTotalGuinnesses(m.name, beerStats[m.id]?.bottom2 || 0, beerGW + 1),
+          missedBeers: (guinnessData[m.name]?.missed_gws || []).length,
           top1: 0, top2: 0, top3: 0, top4: 0, last: 0,
           _seasonPos: pos - 1,
         };
