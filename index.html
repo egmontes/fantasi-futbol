@@ -1152,10 +1152,10 @@
   }
 
   // Compute debt contributions by GW for each incident
-  // Rules per incident starting at GW s with length l:
-  //   l=1: owe 2 from s+1 onwards, cleared by 2x made_up at s+1
-  //   l=2: owe 2 from s+1, owe 3 from s+2 onwards, cleared by 3x made_up at s+2
-  //   l>=3: keeps escalating (l+1 owed at s+l); kicks are manual (KICKED_MANAGERS)
+  // Rules per streak of l misses starting at GW s:
+  //   owe 2 at s+1, 3 at s+2 ... up to l+1 from s+l onwards
+  //   cleared once l+1 made_up entries are logged at GW s+l or later
+  //   kicks are manual (KICKED_MANAGERS)
   function computeGuinnessState(name) {
     const d = state.guinnessDebts[name];
     if (!d) return { owedByGW: {}, kickedOut: false };
@@ -1169,58 +1169,18 @@
 
     const incidents = groupMissedIncidents(missedSorted);
 
-    for (const inc of incidents) {
-      const { start, len } = inc;
+    for (const { start, len } of incidents) {
+      // Owes 2 the GW after the first miss, 3 after a second in a row, etc.
+      for (let k = 1; k < len; k++) owedByGW[start + k] = (owedByGW[start + k] || 0) + k + 1;
 
-      if (len >= 3) {
-        // Streak of 3+: keeps escalating (owe 2, 3, 4...). Kicks are set manually in KICKED_MANAGERS.
-        const clearGW = start + len;
-        for (let k = 1; k < len; k++) owedByGW[start + k] = (owedByGW[start + k] || 0) + k + 1;
-        const need = len + 1;
-        if (remainingMadeUp.filter(g => g === clearGW).length >= need) {
-          let removed = 0;
-          for (let i = remainingMadeUp.length - 1; i >= 0 && removed < need; i--) {
-            if (remainingMadeUp[i] === clearGW) { remainingMadeUp.splice(i, 1); removed++; }
-          }
-          owedByGW[clearGW] = (owedByGW[clearGW] || 0) + need;
-        } else {
-          for (let g = clearGW; g <= 50; g++) owedByGW[g] = (owedByGW[g] || 0) + need;
-        }
-        continue;
-      }
-
-      if (len === 2) {
-        const clearGW = start + 2;
-        // Historical: owe 2 at start+1, owe 3 at start+2
-        owedByGW[start + 1] = (owedByGW[start + 1] || 0) + 2;
-
-        // Try to clear with 3x made_up at clearGW
-        const available = remainingMadeUp.filter(g => g === clearGW);
-        if (available.length >= 3) {
-          let removed = 0;
-          for (let i = remainingMadeUp.length - 1; i >= 0 && removed < 3; i--) {
-            if (remainingMadeUp[i] === clearGW) { remainingMadeUp.splice(i, 1); removed++; }
-          }
-          owedByGW[clearGW] = (owedByGW[clearGW] || 0) + 3;
-        } else {
-          for (let g = clearGW; g <= 50; g++) owedByGW[g] = (owedByGW[g] || 0) + 3;
-        }
-        continue;
-      }
-
-      // len === 1
-      const clearGW = start + 1;
-      // Try to clear with 2x made_up at clearGW
-      const available = remainingMadeUp.filter(g => g === clearGW);
-      if (available.length >= 2) {
-        let removed = 0;
-        for (let i = remainingMadeUp.length - 1; i >= 0 && removed < 2; i--) {
-          if (remainingMadeUp[i] === clearGW) { remainingMadeUp.splice(i, 1); removed++; }
-        }
-        owedByGW[clearGW] = (owedByGW[clearGW] || 0) + 2;
-      } else {
-        for (let g = clearGW; g <= 50; g++) owedByGW[g] = (owedByGW[g] || 0) + 2;
-      }
+      // Cleared by len+1 make-ups in any later GW (e.g. pushed back a week by a midweek GW)
+      const clearGW = start + len;
+      const need = len + 1;
+      const used = remainingMadeUp.filter(g => g >= clearGW).sort((a, b) => a - b).slice(0, need);
+      const cleared = used.length === need;
+      if (cleared) used.forEach(g => remainingMadeUp.splice(remainingMadeUp.indexOf(g), 1));
+      const lastOwed = cleared ? used[need - 1] : 50;
+      for (let g = clearGW; g <= lastOwed; g++) owedByGW[g] = (owedByGW[g] || 0) + need;
     }
 
     return { owedByGW, kickedOut };
@@ -1293,14 +1253,13 @@
     return state.latestGW >= 38 ? 38 : state.latestGW - 1;
   }
 
-  // Beers drunk = bottom finishes - one skipped beer per miss streak + make-ups.
-  // throughGW ignores misses/make-ups after that GW (omit or 38 = whole season, incl. GW39 make-ups)
+  // Total beers = bottom finishes + 1 per miss, whether or not they've been drunk yet.
+  // (Matches what they drink once a debt is cleared: 1 miss = 2 beers, 2 in a row = 3)
+  // throughGW ignores misses after that GW (omit or 38 = whole season)
   function getTotalGuinnesses(name, bottom2Count, throughGW) {
-    const d = state.guinnessDebts[name];
     const cap = throughGW && throughGW < 38 ? throughGW : Infinity;
-    const missed = (d?.missed_gws || []).filter(g => g <= cap).sort((a, b) => a - b);
-    const madeUp = (d?.made_up_gws || []).filter(g => g <= cap).length;
-    return Math.max(0, bottom2Count - groupMissedIncidents(missed).length + madeUp);
+    const missed = (state.guinnessDebts[name]?.missed_gws || []).filter(g => g <= cap).length;
+    return bottom2Count + missed;
   }
 
   // Compute played/remaining accounting for unavailable subs
