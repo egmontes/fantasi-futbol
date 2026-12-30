@@ -674,6 +674,36 @@
     .standings-cards, .weekly-cards, .alltime-cards { max-width: 760px; margin: 0 auto; }
     .s-card { transition: border-color 0.2s, box-shadow 0.2s; }
 
+    /* "Which manager are you?" strip */
+    .me-strip { display: flex; align-items: center; gap: 12px; border: 1px solid var(--theme); background: var(--theme-dim); border-radius: 12px; padding: 8px 14px; margin-bottom: 8px; cursor: pointer; font-family: var(--font-mono); }
+    .me-strip .me-main { flex: 1; min-width: 0; }
+    .me-strip .me-name { font-family: var(--font-body); font-size: 14px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 7px; }
+    .me-strip .me-name > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .me-edit { position: relative; flex-shrink: 0; background: none; border: none; padding: 0 2px; font-size: 15px; line-height: 1; color: var(--theme); cursor: pointer; }
+    .me-edit::after { content: ''; position: absolute; inset: -12px -10px; } /* bigger tap area */
+    .me-mini { flex: 0 0 38px; padding: 0; background: var(--theme-dim); border: 1px solid var(--theme-border); border-radius: 10px; font-size: 15px; cursor: pointer; }
+    .me-note { padding: 8px 14px; font-size: 11px; font-family: var(--font-mono); color: var(--text2); border-bottom: 1px solid var(--border); }
+    .me-remove { padding: 11px 14px; font-size: 14px; color: var(--red); border-bottom: 1px solid var(--border); cursor: pointer; }
+    #me-list button i { float: right; font-style: normal; color: var(--theme); }
+    .me-strip .me-sub { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11px; color: var(--text2); white-space: nowrap; overflow: hidden; }
+    .me-strip .me-badge { border-radius: 5px; padding: 1px 6px; flex-shrink: 0; }
+    .me-strip .me-num { text-align: right; flex-shrink: 0; }
+    .me-strip .me-num b { display: block; font-size: 16px; font-weight: 600; color: var(--theme); line-height: 1.15; }
+    .me-strip .me-num span { font-size: 10px; color: var(--text2); }
+    .me-ask { display: flex; align-items: center; gap: 8px; border: 1px dashed var(--theme-border); border-radius: 12px; padding: 0 4px 0 12px; margin-bottom: 8px; font-size: 13px; color: var(--text2); }
+    .me-ask button { background: none; border: none; cursor: pointer; font-family: var(--font-body); }
+    .me-ask .me-pick { flex: 1; display: flex; gap: 8px; align-items: center; padding: 10px 0; font-size: 13px; color: var(--text2); text-align: left; white-space: nowrap; }
+    @media (max-width: 380px) { .me-ask .me-pick { font-size: 12px; gap: 6px; } }
+    .me-ask .me-pick b { margin-left: auto; color: var(--theme); font-weight: 600; }
+    .me-ask .me-close { color: var(--text3); font-size: 18px; line-height: 1; padding: 9px 10px; }
+    #me-list { max-height: 260px; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg2); border: 1px solid var(--theme-border); border-radius: 12px; margin-bottom: 8px; }
+    #me-list button { display: block; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--border); padding: 11px 14px; font-size: 14px; font-family: var(--font-body); color: var(--text); cursor: pointer; }
+    #me-list button span { display: block; margin-top: 1px; font-size: 11px; font-family: var(--font-mono); color: var(--text2); }
+    #me-list input { position: sticky; top: 0; z-index: 1; display: block; width: 100%; box-sizing: border-box; background: var(--bg3); border: none; border-bottom: 1px solid var(--theme-border); border-radius: 0; padding: 11px 14px; font-size: 16px; font-family: var(--font-body); color: var(--text); outline: none; } /* 16px stops iPhone zooming in */
+    .s-card.is-me { box-shadow: 0 0 0 2px var(--theme) !important; }
+    .me-link { display: none; width: 100%; margin-top: 10px; padding: 6px 0; background: none; border: none; cursor: pointer; font-size: 11px; font-family: var(--font-mono); color: var(--text2); text-decoration: underline; text-underline-offset: 3px; }
+    .s-card-drawer[style*="display: block"] ~ .me-link { display: block; }
+
     /* Compact top: one-line status bar, GW picker + toggle on one row, searches side by side */
     .callout-row { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; min-height: 26px; }
     #refresh-btn { width: 26px; height: 26px; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; background: var(--theme-dim); border: 1px solid var(--theme-border); color: var(--theme); padding: 0; cursor: pointer; position: relative; }
@@ -713,7 +743,7 @@
     }
     .s-card-chevron { display:flex; justify-content:center; margin:2px 0 -10px; color:var(--text3); opacity:0.6; line-height:0; }
     .s-card-chevron svg { transition: transform 0.2s; }
-    .s-card-drawer[style*="display: block"] + .s-card-chevron svg { transform: rotate(180deg); }
+    .s-card-drawer[style*="display: block"] ~ .s-card-chevron svg { transform: rotate(180deg); }
     .s-card:not(.at-card) { border-left-width: 3px !important; }
 
     .standings-cards .s-card { background: linear-gradient(135deg, var(--card-bg, #1f3330) 0%, var(--bg2) 65%) !important; }
@@ -2095,6 +2125,89 @@ async function init() {
   }
 
   // Given sorted ranked rows, compute prize and shotgun assignments with tie splitting
+  // ── "WHICH MANAGER ARE YOU?" — saved by name on this device only ──────────
+  function getMe() { try { return localStorage.getItem('ff_me'); } catch(e) { return null; } }
+  window._getMe = getMe;
+  function isMeMin() { try { return !!localStorage.getItem('ff_me_min'); } catch(e) { return false; } }
+  window._setMe = function(name) {
+    window._meListOpen = false;
+    try {
+      if (name) window._safeSetItem('ff_me', name);
+      else { localStorage.removeItem('ff_me'); localStorage.removeItem('ff_me_min'); } // back to the question (× shrinks it to the 📌 button)
+    } catch(e) {}
+    renderStandings();
+  };
+  window._hideMeAsk = function() {
+    window._meListOpen = false;
+    try { localStorage.setItem('ff_me_min', '1'); } catch(e) {}
+    renderStandings();
+  };
+  window._toggleMeList = function() {
+    const list = document.getElementById('me-list');
+    if (!list) return;
+    window._meListOpen = list.style.display === 'none';
+    list.style.display = window._meListOpen ? 'block' : 'none';
+  };
+  window._filterMeList = function(val) {
+    const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); // é matches e
+    const q = plain(val.trim());
+    let shown = 0;
+    document.querySelectorAll('#me-list button').forEach(b => {
+      const hit = plain(b.dataset.find).includes(q);
+      b.style.display = hit ? '' : 'none';
+      if (hit) shown++;
+    });
+    document.getElementById('me-none').style.display = shown ? 'none' : 'block';
+  };
+  function buildMeStrip(rows, rankMap, changeMap) {
+    const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    if (!rows.length) return '';
+    const m = rows.find(r => r.name === getMe());
+    // Page redraws (live refresh, loading) keep an open list, what was typed and the keyboard
+    const old = document.querySelector('#me-list input');
+    if (window._meListOpen && old) {
+      const typed = old.value, focused = document.activeElement === old, top = old.parentNode.scrollTop;
+      setTimeout(() => {
+        const input = document.querySelector('#me-list input');
+        if (!input || input === old) return;
+        input.value = typed;
+        window._filterMeList(typed);
+        input.parentNode.scrollTop = top;
+        if (focused) input.focus({ preventScroll: true });
+      }, 0);
+    }
+    const people = [...rows].sort((a, b) => a.name.localeCompare(b.name));
+    const listHtml = '<div id="me-list" style="display:' + (window._meListOpen ? 'block' : 'none') + ';"><input type="text" placeholder="🔍 Type your name or team..." autocomplete="off" autocorrect="off" spellcheck="false" oninput="window._filterMeList(this.value)">'
+      + '<div class="me-note">Saved on this device only. Change it anytime.</div>'
+      + (m ? '<div class="me-remove" role="button" tabindex="0" onclick="window._setMe(null)">✕ Remove ' + esc(m.name) + '</div>' : '')
+      + people.map(r => '<button data-name="' + esc(r.name) + '" data-find="' + esc((r.name + ' ' + (r.team || '')).toLowerCase()) + '" onclick="window._setMe(this.dataset.name)">' + (r === m ? '<i>✓</i>' : '') + esc(r.name) + '<span>' + esc(r.team) + '</span></button>').join('')
+      + '<div id="me-none" style="display:none;padding:12px 14px;font-size:13px;color:var(--text2);">No match</div></div>';
+    if (!m) {
+      if (isMeMin()) return '<div id="me-box">' + listHtml + '</div>'; // opened by the 📌 button in the search row
+      return '<div id="me-box"><div class="me-ask"><button class="me-pick" onclick="window._toggleMeList()"><span>📌</span><span>Which manager are you?</span><b>Pick your name</b></button>'
+        + '<button class="me-close" aria-label="Hide" onclick="window._hideMeAsk()">×</button></div>' + listHtml + '</div>';
+    }
+    const ord = n => { const t = n % 100, o = n % 10; return n + (t >= 11 && t <= 13 ? 'th' : o === 1 ? 'st' : o === 2 ? 'nd' : o === 3 ? 'rd' : 'th'); };
+    // GW position among everyone with a score (ties share a place)
+    const scored = rows.filter(r => r.gwLatestPts !== null && r.gwLatestPts !== undefined);
+    const started = m.gwLatestPts !== null && m.gwLatestPts !== undefined && scored.some(r => r.gwLatestPts !== 0);
+    const gwPos = started ? scored.filter(r => r.gwLatestPts > m.gwLatestPts).length + 1 : null;
+    const move = changeMap[m.id] !== undefined ? -changeMap[m.id] : 0;
+    const trend = move ? '<div style="font-size:9px;line-height:1;color:var(--' + (move > 0 ? 'green' : 'red') + ');">' + (move > 0 ? '▲' : '▼') + Math.abs(move) + '</div>' : '';
+    const badges = [];
+    if (started && m._prize > 0) badges.push('<span class="me-badge" style="color:var(--green);background:var(--green-dim);">' + ({1:'🥇',2:'🥈',3:'🥉',4:'4️⃣',5:'5️⃣',6:'6️⃣'}[m._gwRank] || '💰') + ' $' + m._prize.toFixed(2) + '</span>');
+    if (started && m._shotgun) badges.push('<span class="me-badge" style="color:var(--red);background:var(--red-dim);">🍺 Shotgun</span>');
+    const info = [];
+    if (m.played !== null && m.played !== undefined && m.remaining !== null) info.push((m.played - (m.stuck || 0)) + '/' + (m.played + m.remaining - (m.stuck || 0)) + (badges.length ? '' : ' played'));
+    if (m.captain?.name && !badges.length) info.push('©' + esc(m.captain.name));
+    else if (badges.length < 2 && m.earned > 0) info.push('$' + m.earned.toFixed(2));
+    return '<div id="me-box"><div class="me-strip" onclick="window._scrollToManager(' + m.id + ', \'\')">'
+      + '<div style="text-align:center;min-width:20px;">' + trend + '<span style="font-size:24px;font-family:var(--font-display);color:var(--theme);line-height:1;">' + (rankMap[m.id] || '—') + '</span></div>'
+      + '<div class="me-main"><div class="me-name"><span>' + esc(m.name) + '</span><button class="me-edit" title="Change or remove" aria-label="Change or remove" onclick="event.stopPropagation();window._toggleMeList()">✎</button></div><div class="me-sub">' + badges.join('') + '<span style="overflow:hidden;text-overflow:ellipsis;">' + info.join(' · ') + '</span></div></div>'
+      + (started ? '<div class="me-num"><b>' + m.gwLatestPts + '</b><span>' + ord(gwPos) + ' in GW</span></div>' : '')
+      + '<div class="me-num"><b>' + m.total + '</b><span>total</span></div></div>' + listHtml + '</div>';
+  }
+
   // Paid places / shotgun places for the season on screen (labels only)
   const topN = () => window.__viewingSeason === '2025-2026' ? 4 : 6;
   const botN = () => window.__viewingSeason === '2025-2026' ? 2 : 4;
@@ -2882,7 +2995,8 @@ const subEl = document.getElementById('live-load-sub');
 
     let liveProspective = {};
     const anyPlayerPlayed = Object.values(window._playerMinutesCache || {}).some(m => m > 0) ||
-      Object.values(liveScoreMap).some(s => s.played > 0);
+      Object.values(liveScoreMap).some(s => s.played > 0) ||
+      (!state.isLive && rows.some(m => m.gwLatestPts > 0)); // finished GW: minutes aren't loaded on repeat visits
     const shouldComputePrizes = (state.isLive || currentGW === state.latestGW) && Object.keys(liveScoreMap).length >= state.managers.length && anyPlayerPlayed;
     if (shouldComputePrizes) {
       const liveRanked = [...rows]
@@ -3390,6 +3504,7 @@ const subEl = document.getElementById('live-load-sub');
       html += '<div style="font-size:11px;color:var(--theme);font-family:var(--font-mono);text-align:center;padding:8px 0;margin-bottom:4px;opacity:0.7;"><span class="spinner" style="width:10px;height:10px;margin-right:6px;vertical-align:middle;"></span>Fetching live scores...</div>';
     }
     html += '<div class="standings-cards">';
+    if (!isSeasonOver && !window.__viewingSeason) html += buildMeStrip(rows2sorted, seasonRankMap, rankChangeMap);
     html += `
       <div class="search-row" id="search-row">
       <div id="player-search-wrap" style="margin-bottom:8px;position:relative;">
@@ -3416,6 +3531,7 @@ const subEl = document.getElementById('live-load-sub');
           <div id="manager-search-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--bg2);border:1px solid var(--theme-border);border-radius:10px;margin-top:4px;z-index:100;max-height:200px;overflow-y:auto;box-shadow:0 4px 20px rgba(0,0,0,0.4);"></div>
         </div>
       </div>
+      ${!isSeasonOver && !window.__viewingSeason && isMeMin() && !rows2sorted.some(r => r.name === getMe()) ? '<button class="me-mini" title="Which manager are you?" aria-label="Which manager are you?" onclick="window._toggleMeList()">📌</button>' : ''}
       </div>`;
     html += `<div id="cards-sort-bar" style="position:sticky;top:var(--sticky-toggle-top,150px);z-index:12;background:var(--bg);padding:4px 0;display:flex;gap:0;flex-wrap:nowrap;align-items:center;margin-bottom:12px;overflow-x:auto;overflow-y:visible;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--border);width:100%;">`;
     html += '';
@@ -3445,7 +3561,7 @@ const subEl = document.getElementById('live-load-sub');
       const cardBg = kickedCard ? 'rgba(248,113,113,0.12)' : (sCardTheme ? sCardTheme.bg : '#1f3330');
       const cardRankColor = kickedCard ? 'var(--red)' : (sCardTheme ? sCardTheme.rankColor : 'var(--theme)');
 
-      html += '<div class="s-card" data-manager-id="' + m.id + '" style="position:relative;--card-accent:' + cardBorder + ';--card-bg:' + cardBg + ';background:' + cardBg + ';border:1px solid ' + cardBorder.replace(/[\d.]+\)$/, '0.2)') + ';border-left:3px solid ' + cardBorder + ';border-radius:16px;padding:16px 18px;margin-bottom:10px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;box-shadow:0 2px 12px rgba(0,0,0,0.3);">';
+      html += '<div class="s-card' + (m.name === getMe() ? ' is-me' : '') + '" data-manager-id="' + m.id + '" style="position:relative;--card-accent:' + cardBorder + ';--card-bg:' + cardBg + ';background:' + cardBg + ';border:1px solid ' + cardBorder.replace(/[\d.]+\)$/, '0.2)') + ';border-left:3px solid ' + cardBorder + ';border-radius:16px;padding:16px 18px;margin-bottom:10px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;box-shadow:0 2px 12px rgba(0,0,0,0.3);">';
 
       // History button (top right) → manager stats page
       html += '<button class="s-card-history-btn" data-manager-name="' + esc(m.name) + '" title="Manager history" aria-label="Manager history" onclick="event.stopPropagation();event.preventDefault();window._openManagerHistory(this.getAttribute(\'data-manager-name\'));" style="position:absolute;top:10px;right:10px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:var(--theme-dim);color:var(--theme);border:1px solid var(--theme-border);border-radius:8px;padding:0;cursor:pointer;z-index:2;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>';
@@ -3549,6 +3665,7 @@ const subEl = document.getElementById('live-load-sub');
       html += '</div>';
       html += '</div>'; // close top row
       html += '<div class="s-card-drawer" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;"></div>';
+      if (!isSeasonOver) html += '<button class="me-link" data-name="' + esc(m.name) + '" onclick="event.stopPropagation();window._setMe(this.dataset.name===window._getMe()?null:this.dataset.name)">' + (m.name === getMe() ? 'Not you? Remove' : '📌 This is me') + '</button>';
       html += '<div class="s-card-chevron"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div>';
       html += '</div>';
     });
@@ -5293,7 +5410,7 @@ try {
         const capStr = captain ? (captain.isVC ? captain.name + ' (vc)' : captain.name) : null;
         const chipHtml = buildChipBadges(m.id, m.chip, gw);
 
-        html += '<div class="s-card gw-card" data-manager-id="' + m.id + '" style="background:var(--bg2);border:1px solid rgba(85,226,233,0.15);border-left:3px solid var(--theme);border-radius:16px;padding:16px 18px;margin-bottom:10px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;box-shadow:0 2px 12px rgba(0,0,0,0.3);">';
+        html += '<div class="s-card gw-card' + (m.name === getMe() ? ' is-me' : '') + '" data-manager-id="' + m.id + '" style="background:var(--bg2);border:1px solid rgba(85,226,233,0.15);border-left:3px solid var(--theme);border-radius:16px;padding:16px 18px;margin-bottom:10px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;box-shadow:0 2px 12px rgba(0,0,0,0.3);">';
 
         // Top row: rank + name + gw pts
         html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">';
